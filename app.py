@@ -6,6 +6,42 @@ from huggingface_hub import HfApi, hf_hub_download
 # --- CONFIGURACIÓN DE PÁGINA ---
 st.set_page_config(page_title="Asistente de Clientes", page_icon="💬", layout="centered")
 
+st.markdown("""
+<style>
+/* Ajuste del cuadro de respuesta para PC y móvil */
+div[data-testid="stCode"] pre,
+div[data-testid="stCode"] code {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-x: hidden !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-size: 16px !important;
+    line-height: 1.5 !important;
+}
+
+/* Botón de copiar más visible y fácil de tocar en celular */
+div[data-testid="stCode"] button {
+    opacity: 1 !important;
+    transform: scale(1.15);
+    top: 8px !important;
+    right: 8px !important;
+}
+
+/* Mejor aprovechamiento del ancho en pantallas de teléfono */
+@media (max-width: 640px) {
+    .block-container {
+        padding-left: 0.9rem !important;
+        padding-right: 0.9rem !important;
+        padding-top: 1.2rem !important;
+    }
+    div[data-testid="stCode"] pre,
+    div[data-testid="stCode"] code {
+        font-size: 15px !important;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
 # --- PANTALLA DE CONTRASEÑA ---
 if "autenticado" not in st.session_state:
     st.session_state.autenticado = False
@@ -100,7 +136,7 @@ REGLAS ESTRICTAS:
 
     if "ultima_respuesta" in st.session_state:
         st.success("Respuesta lista (toca el ícono de copiar arriba a la derecha del cuadro):")
-        st.code(st.session_state.ultima_respuesta, language=None)
+        st.code(respuesta, language=None, wrap_lines=True)
 
 # --- PESTAÑA 2: APRENDER DE CONVERSACIÓN ---
 with tab2:
