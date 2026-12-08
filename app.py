@@ -23,8 +23,8 @@ if not st.session_state.autenticado:
 
 # --- CONEXIONES (IA + ALMACENAMIENTO) ---
 client = OpenAI(
-    base_url="https://api.groq.com/openai/v1",  # Cambia a https://openrouter.ai/api/v1 si usas OpenRouter
-    api_key=os.environ.get("GROQ_API_KEY"),
+    base_url="https://openrouter.ai/api/v1",  # Cambia a https://openrouter.ai/api/v1 si usas OpenRouter
+    api_key=os.environ.get("OPENROUTER_API_KEY"),
 )
 
 hf_api = HfApi(token=os.environ.get("HF_TOKEN"))
@@ -56,7 +56,7 @@ st.title("💬 Respuestas a Clientes")
 
 modelo = st.selectbox(
     "Modelo activo:",
-    ["qwen/qwen3.8-27b", "llama-3.3-70b-versatile"], # En OpenRouter usa "openrouter/free"
+    ["openrouter/free", "deepseek/deepseek-r1:free", "qwen/qwen-2.5-72b-instruct:free"], # En OpenRouter usa "openrouter/free"
     index=0
 )
 
