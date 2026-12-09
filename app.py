@@ -245,14 +245,20 @@ def construir_respuesta_spintax(
     if encabezado:
         partes.append("\n".join(encabezado))
 
-    # 2. Alojamientos seleccionados (desde reglas.md)
+    # 2. Alojamientos seleccionados (prioriza descripción Spintax propia; si está vacía, usa reglas.md)
     links_ig_final = []
     if alojamientos_sel:
         lineas_aloj = []
         for nombre, detalle in alojamientos_sel:
-            detalle_resuelto = resolver_spintax(detalle, nombre_cliente)
-            ig_link = aloj_meta.get(nombre, {}).get("ig_link", "").strip()
-            bloque = f"• {nombre}: {detalle_resuelto}"
+            meta_unidad = aloj_meta.get(nombre, {})
+            desc_custom = meta_unidad.get("descripcion_spintax", "").strip()
+            texto_base = desc_custom if desc_custom else detalle
+            detalle_resuelto = resolver_spintax(texto_base, nombre_cliente)
+            ig_link = meta_unidad.get("ig_link", "").strip()
+            if desc_custom and detalle_resuelto.startswith(("•", "-", "*")):
+                bloque = detalle_resuelto
+            else:
+                bloque = f"• {nombre}: {detalle_resuelto}"
             if ig_link:
                 if modo_ig == "Dentro de cada alojamiento":
                     bloque += f"\n  📸 Ver en IG: {ig_link}"
@@ -492,19 +498,53 @@ with tab_spintax:
 
     # Configuración de fotos, links IG y plantillas Spintax
     with st.expander("⚙️ Configurar fotos, links de IG y plantillas Spintax", expanded=False):
-        st.markdown("#### 1. Foto y link de Instagram por alojamiento")
+        st.markdown("#### 1. Foto, link de IG y descripción Spintax por alojamiento")
         if alojamientos_sp:
             aloj_editar = st.selectbox(
                 "Selecciona un alojamiento:",
                 list(alojamientos_sp.keys()),
                 key="cfg_aloj_sel"
             )
+            slug_editar = slugify_nombre(aloj_editar)
             meta_actual = aloj_meta.get(aloj_editar, {})
+            desc_reglas_base = alojamientos_sp[aloj_editar]
+            desc_sp_key = f"cfg_desc_sp_{slug_editar}"
+            if desc_sp_key not in st.session_state:
+                st.session_state[desc_sp_key] = meta_actual.get("descripcion_spintax", "")
+
+            st.caption(f"Base en reglas.md: {desc_reglas_base}")
+            desc_sp_actual = st.text_area(
+                "Descripción Spintax (opcional, reemplaza el texto de reglas.md en Respuesta Rápida):",
+                placeholder="Ej: {Es nuestro depto completo|Unidad ideal para 4 personas} con {cocina equipada y Smart TV|todo equipado y terraza}. Ref. 4 noches: $280.000.",
+                height=110,
+                key=desc_sp_key
+            )
+            if st.button("🪄 Sugerir Spintax con IA a partir de reglas.md", key=f"cfg_ai_sp_{slug_editar}"):
+                with st.spinner("Generando borrador Spintax..."):
+                    try:
+                        prompt_sp = f"""Convierte la siguiente descripción de alojamiento en una sola versión usando sintaxis Spintax {{opción A|opción B}} para que suene cercana y natural en WhatsApp y no sea repetitiva.
+Reglas:
+- Mantén EXACTOS los precios, capacidades, camas, servicios y datos reales (no inventes ni cambies ningún número).
+- Usa 3 a 5 bloques {{...|...}} bien distribuidos.
+- Devuelve ÚNICAMENTE el texto Spintax listo, sin comillas ni explicaciones.
+
+Alojamiento: {aloj_editar}
+Descripción original: {desc_reglas_base}"""
+                        res_sp = client.chat.completions.create(
+                            model=modelo,
+                            messages=[{"role": "user", "content": prompt_sp}],
+                            temperature=0.5
+                        )
+                        st.session_state[desc_sp_key] = res_sp.choices[0].message.content.strip()
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error al sugerir Spintax: {e}")
+
             ig_actual = st.text_input(
                 "Link de Instagram:",
                 value=meta_actual.get("ig_link", ""),
                 placeholder="https://www.instagram.com/p/...",
-                key=f"cfg_ig_{slugify_nombre(aloj_editar)}"
+                key=f"cfg_ig_{slug_editar}"
             )
             if meta_actual.get("foto_path"):
                 preview_bytes = cargar_foto_bytes(meta_actual["foto_path"])
@@ -514,15 +554,19 @@ with tab_spintax:
             archivo_foto = st.file_uploader(
                 "Subir o reemplazar foto (1 por alojamiento):",
                 type=["jpg", "jpeg", "png", "webp"],
-                key=f"cfg_foto_{slugify_nombre(aloj_editar)}"
+                key=f"cfg_foto_{slug_editar}"
             )
 
             col_g1, col_g2 = st.columns(2)
-            if col_g1.button("💾 Guardar foto y link", use_container_width=True, type="primary", key="cfg_save_media"):
+            if col_g1.button("💾 Guardar alojamiento", use_container_width=True, type="primary", key="cfg_save_media"):
                 try:
                     nuevo_cfg = copy.deepcopy(st.session_state.spintax_config)
                     nuevo_meta = nuevo_cfg.setdefault("alojamientos", {}).get(aloj_editar, {})
                     nuevo_meta["ig_link"] = ig_actual.strip()
+                    if desc_sp_actual.strip():
+                        nuevo_meta["descripcion_spintax"] = desc_sp_actual.strip()
+                    else:
+                        nuevo_meta.pop("descripcion_spintax", None)
                     if archivo_foto is not None:
                         with st.spinner("Subiendo foto a Hugging Face..."):
                             foto_path_nuevo = guardar_foto_alojamiento(
